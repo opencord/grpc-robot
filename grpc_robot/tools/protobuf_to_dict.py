@@ -98,6 +98,13 @@ def _is_map_entry(field):
             field.message_type.GetOptions().map_entry)
 
 
+def _is_repeated(field):
+    # FieldDescriptor.label was removed in protobuf 7.x; is_repeated is its replacement
+    if hasattr(field, 'is_repeated'):
+        return field.is_repeated
+    return field.label == FieldDescriptor.LABEL_REPEATED
+
+
 def protobuf_to_dict(pb, type_callable_map=TYPE_CALLABLE_MAP,
                      use_enum_labels=False,
                      including_default_value_fields=False,
@@ -118,7 +125,7 @@ def protobuf_to_dict(pb, type_callable_map=TYPE_CALLABLE_MAP,
                                                  use_enum_labels,
                                                  including_default_value_fields,
                                                  human_readable_timestamps)
-        if field.label == FieldDescriptor.LABEL_REPEATED:
+        if _is_repeated(field):
             type_callable = repeated(type_callable)
 
         if field.is_extension:
@@ -135,7 +142,7 @@ def protobuf_to_dict(pb, type_callable_map=TYPE_CALLABLE_MAP,
         for field in pb.DESCRIPTOR.fields:
             # Singular message fields and oneof fields will not be affected.
             if ((
-                    field.label != FieldDescriptor.LABEL_REPEATED and
+                    not _is_repeated(field) and
                     field.cpp_type == FieldDescriptor.CPPTYPE_MESSAGE) or
                     field.containing_oneof):
                 continue
@@ -235,7 +242,7 @@ def _dict_to_protobuf(pb, value, type_callable_map, strict, ignore_none):
     for field, input_value, pb_value in fields:
         if ignore_none and input_value is None:
             continue
-        if field.label == FieldDescriptor.LABEL_REPEATED:
+        if _is_repeated(field):
             if field.message_type and field.message_type.has_options and field.message_type.GetOptions().map_entry:
                 value_field = field.message_type.fields_by_name['value']
                 for key, value in input_value.items():
